@@ -554,6 +554,7 @@
     },
     // Chamado em cada tempo tocado. nome = levada/convenção, i = 0..3, alerta = último compasso da levada
     beat: function (nome, i, beatMs, alerta, inst, tokens) {
+      est.regraFixa = !!(tokens && tokens.regraFixa);
       est.pressE = !!(tokens && tokens.pressE);   // compasso da Cumbia só com asteriscos: esquerda parada no couro
       if (!pronto) return;
       var agora = performance.now();
@@ -579,8 +580,8 @@
       (tokens || []).forEach(function (x) {
         var n = maoDe(x[0]); if (!n) return;
         var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco (abafada): a DIREITA bate com a baqueta e a ESQUERDA fica espalmada no couro
-        var fz = ab || !!est.pressE;                     // compasso da Cumbia (esquerda no couro): TODAS as batidas são da direita, sem alternar
-        if (fz) n = 'D';
+        var fz = ab || !!est.pressE || !!est.regraFixa;                     // compasso da Cumbia (esquerda no couro): TODAS as batidas são da direita, sem alternar
+        if (ab || est.pressE) n = 'D';
         var lim = String(x[0]).replace(/[*~()]/g, '');
         seq.push({ n: n, f: x[1], ab: ab, fz: fz, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
       });
@@ -622,7 +623,7 @@
     parar: function () {
       if (!pronto) return;
       est.tocando = false; est.alertaAlvo = 0; est.nome = null; est.chave = 'parado'; est.n = 0; est.t = performance.now(); est.mistura = null;
-      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null; est.pressE = false;
+      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null; est.pressE = false; est.regraFixa = false;
       var agora = performance.now();
       try { aplicar(0, agora); renderer.render(scene, camera); } catch (e) {}
     },

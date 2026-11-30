@@ -794,6 +794,7 @@ ui <- function(req) {
           // compasso só com batidas abafadas (asterisco) e sem te/ta/co: a mão esquerda fica parada no couro o compasso inteiro
           let cs = String(m.strings[inst] || '').replace(/[()]/g, '');
           t.pressE = /\\*/.test(cs) && !/(^|[\\s|.])(te|ta|co)/i.test(cs);
+          t.regraFixa = /\\*/.test(cs);   // compasso com asterisco (Cumbia e Conv. Cumbia): mãos sempre pela regra fixa, sem alternar
           return t;
       }
       $(document).on('shiny:inputchanged', function(e) {
