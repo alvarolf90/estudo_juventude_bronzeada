@@ -280,6 +280,33 @@ ui <- function(req) {
         }
         return window._rv.conv;
       };
+      // 'Hey' baixinho (voz sintetizada: sopro do 'h' + vogal e->i com duas formantes), usado na pausa do Samba Duro 2
+      window.playHey = function(time, vol) {
+        const ctx = window.audioCtx; if (!ctx) return;
+        const t0 = Math.max(time, ctx.currentTime), dur = 0.34;
+        const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t0);
+        out.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.05);
+        out.gain.setValueAtTime(Math.max(0.0002, vol), t0 + 0.16);
+        out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        // vogal: oscilador serra com leve queda de altura, passando por dois filtros de formante (e -> i)
+        const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(250, t0); osc.frequency.linearRampToValueAtTime(285, t0 + 0.12); osc.frequency.linearRampToValueAtTime(235, t0 + dur);
+        const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 6;
+        f1.frequency.setValueAtTime(520, t0); f1.frequency.linearRampToValueAtTime(330, t0 + dur);
+        const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9;
+        f2.frequency.setValueAtTime(1900, t0); f2.frequency.linearRampToValueAtTime(2400, t0 + dur);
+        const g1 = ctx.createGain(); g1.gain.value = 1.0; const g2 = ctx.createGain(); g2.gain.value = 0.6;
+        osc.connect(f1); f1.connect(g1); g1.connect(out); osc.connect(f2); f2.connect(g2); g2.connect(out);
+        osc.start(t0); osc.stop(t0 + dur + 0.02);
+        // sopro do 'h' no começo
+        const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.08), ctx.sampleRate), d = nb.getChannelData(0);
+        for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length);
+        const ns = ctx.createBufferSource(); ns.buffer = nb;
+        const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1800; nf.Q.value = 0.8;
+        const ng = ctx.createGain(); ng.gain.value = 0.5;
+        ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start(t0);
+        window.saida(out);
+      };
       window.saida = function(node) {
         node.connect(window.masterGain);
         if (window.wetAtual > 0) {
@@ -859,7 +886,7 @@ ui <- function(req) {
                   $('#span-tempo-' + cId).css({'color': '#D25577', 'text-shadow': '0px 0px 4px rgba(210,85,119,0.3)'});
                   
                   // ====== ANIMAÇÃO DO ROBÔ ====== //
-                  if (window.Robo3D) { try { Robo3D.beat(m.nome, i, beatDur * 1000, (!window.isLoop && m.restantes === 1), window.instPrincipal || null, batidasRobo(m, m_next, i)); } catch(e) {} }
+                  if (window.Robo3D) { try { var tkRobo = batidasRobo(m, m_next, i); Robo3D.beat(m.nome, i, beatDur * 1000, (!window.isLoop && m.restantes === 1), window.instPrincipal || null, tkRobo); if (tkRobo.hey && i === 0) window.playHey(window.audioCtx.currentTime + beatDur * 0.25, 0.12); } catch(e) {} }
                   
                   // 1. A Pisada Lateral (Abre, junta direita, abre, junta esquerda)
                   if (i === 0) { 
