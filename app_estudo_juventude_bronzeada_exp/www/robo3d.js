@@ -277,12 +277,19 @@
     var k = alturaMao(hits, agora, M);
     ikBraco(b, P.x, P.y + 0.04 + 0.2 * k, P.z - 0.04 * k);
   }
+  // suaviza a troca entre 'mão apoiada no couro' e 'mão com baqueta' (sem pulo): logo depois da troca a mão anda devagar e depois acompanha de novo
+  function suaviza(b, v) {
+    if (!b.sm) b.sm = v.clone(); else b.sm.lerp(v, b.rate === undefined ? 1 : b.rate);
+    b.rate = Math.min(1, (b.rate === undefined ? 1 : b.rate) + 0.08);
+    v.copy(b.sm);
+  }
   function tocarMao(b, baq, lado, hits, agora, M, alvo) {
     var P = alvo || _pCouro[lado], k = alturaMao(hits, agora, M);   // k: 0 = baqueta no couro, 1 = no alto
     // posição da mão na batida (ponta no couro)
     _mao.copy(P).sub(_vsL[lado]);
     // ao levantar: a mão sobe um pouco e o punho vira a baqueta para cima
     _mao.y += 0.2 * k;
+    if (b === bracoE && !alvo) suaviza(b, _mao);
     _sn.copy(_vsN[lado]).applyAxisAngle(_ex1, -1.05 * k);
     ikBraco(b, _mao.x, _mao.y, _mao.z);
     baq.position.copy(_mao);
@@ -292,7 +299,7 @@
   function aplicaInstrumento(agora) {
     var t = tipoInst(est.inst);
     if (!t) return;
-    if (t.k !== 'tambor') bracoE.ext = 1;
+    if (t.k !== 'tambor') { bracoE.ext = 1; bracoE.sm = null; }
     var p = Math.max(pulso(est.hitsD, agora), pulso(est.hitsE, agora));
     if (t.k === 'xeq') {
       // chocalho: a cada batida os dois punhos dão um tranco curto para cima e para a frente
@@ -319,23 +326,23 @@
     }
     var M = MOV[t.mov] || MOV.surdo;
     tocarMao(bracoD, baquetaD, -1, est.hitsD, agora, M);
-    // batida abafada (asterisco): a direita bate com a baqueta e a esquerda larga a baqueta e fica ESPALMADA no couro, encostada (abafando)
-    var abafs = est.hitsD.filter(function (h) { return h.ab; }), emAb = false, kAb = 1;
-    abafs.forEach(function (h) {
-      var d = Math.max(0, h.t - 120 - agora, agora - (h.t + 300));   // ms fora da janela em que a mão fica apoiada
-      var k = suave(d / 260);
-      if (d < 450) { emAb = true; if (k < kAb) kAb = k; }
-    });
+    // batida abafada (asterisco): a direita bate com a baqueta e a esquerda larga a baqueta e fica PARADA, espalmada no couro,
+    // durante todas as batidas com asterisco; só levanta (e pega a baqueta de volta) quando chega uma batida da esquerda sem asterisco
+    var temAb = est.hitsD.some(function (h) { return h.ab; }), emAb = false;
+    if (temAb) {
+      emAb = true;
+      est.hitsE.forEach(function (h) { var dt = h.t - agora; if (dt < M.lead + 40 && dt > -160) emAb = false; });
+    }
+    if (emAb !== bracoE.prevAb) { bracoE.prevAb = emAb; bracoE.rate = 0.12; }
     baquetaE.visible = !emAb;
     if (emAb) {
-      // a mão vai para a borda do couro mais perto do corpo (o braço não chega no meio do couro); o braço estica o necessário
-      var PE = _pAbafa, nS = _nCouro;
-      var al = 0.075 + 0.22 * kAb;     // 0.075 = palma encostada no couro (a esfera da mão tem raio 0.1)
-      var tx = PE.x + nS.x * al, ty = PE.y + nS.y * al, tz = PE.z + nS.z * al;
-      var dist = Math.sqrt(Math.pow(tx - bracoE.g.position.x, 2) + Math.pow(ty - bracoE.g.position.y, 2) + Math.pow(tz - bracoE.g.position.z, 2));
+      var PE = _pAbafa, nS = _nCouro, al = 0.075;   // 0.075 = palma encostada no couro (a esfera da mão tem raio 0.1)
+      _mao.set(PE.x + nS.x * al, PE.y + nS.y * al, PE.z + nS.z * al);
+      suaviza(bracoE, _mao);
+      var dist = Math.sqrt(Math.pow(_mao.x - bracoE.g.position.x, 2) + Math.pow(_mao.y - bracoE.g.position.y, 2) + Math.pow(_mao.z - bracoE.g.position.z, 2));
       var extAlvo = Math.max(1, dist / (L1 + L2) * 1.01);
       bracoE.ext += (extAlvo - bracoE.ext) * 0.35;
-      ikBraco(bracoE, tx, ty, tz);
+      ikBraco(bracoE, _mao.x, _mao.y, _mao.z);
     } else {
       bracoE.ext += (1 - bracoE.ext) * 0.35; if (bracoE.ext < 1.002) bracoE.ext = 1;
       tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
