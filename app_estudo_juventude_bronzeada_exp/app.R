@@ -1489,9 +1489,17 @@ server <- function(input, output, session) {
     }
   }
   
+  # Conv. Cumbia depois da Cumbia sempre cai no 4º compasso do ciclo: a Cumbia toca 3, 7, 11... compassos e a convenção ocupa o 4º
+  ajustar_cumbia_conv <- function() {
+    if (identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia") &&
+        identical(estado$proximo_padrao, "Conv. Cumbia") && estado$compassos_tocados == 0 && estado$compassos_restantes >= 1) {
+      estado$compassos_restantes <- 4 * max(1, floor(estado$compassos_restantes / 4)) - 1
+    }
+  }
+
   gerar_compasso_interno <- function() {
     
-    if (estado$compassos_restantes <= 0) { avancar_fase(); preencher_proximo() }
+    if (estado$compassos_restantes <= 0) { avancar_fase(); preencher_proximo(); ajustar_cumbia_conv() }
     nf <- if (estado$compassos_tocados == 0) estado$nota_forcada else ""
     insts_tocar <- if (isTRUE(estado$modo_sequencia)) unique(c(instrumento_ativo(), input$seq_acompanhamento_ativo)) else unique(c(input$instrumento, input$acompanhamento_ativo))
     strings_comp <- list(); str_variada <- "-- -- -- -- | -- -- -- -- | -- -- -- -- | -- -- -- --"
@@ -1684,6 +1692,7 @@ server <- function(input, output, session) {
       }
       estado$compassos_tocados <- 0
       preencher_proximo()
+      ajustar_cumbia_conv()
       
       vol_map <- list()
       if (!isTRUE(estado$modo_sequencia) && length(input$acompanhamento_ativo) > 0) {

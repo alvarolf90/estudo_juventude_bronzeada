@@ -280,7 +280,7 @@
     baq.position.copy(_mao);
     baq.quaternion.setFromUnitVectors(_meno, _sn);
   }
-  var _xb = new THREE.Vector3();
+  var _xb = new THREE.Vector3(), _nCouro = new THREE.Vector3(0, 0.9, 0.44);
   function aplicaInstrumento(agora) {
     var t = tipoInst(est.inst);
     if (!t) return;
@@ -310,22 +310,18 @@
     }
     var M = MOV[t.mov] || MOV.surdo;
     tocarMao(bracoD, baquetaD, -1, est.hitsD, agora, M);
-    // batida abafada (asterisco): a esquerda larga a baqueta, bate com a mão espalmada e FICA apoiada no couro
-    var abafs = est.hitsE.filter(function (h) { return h.ab; }), emAb = false, kAb = 0;
-    if (abafs.length) {
-      var tpA = -1e9, tnA = 1e9, q;
-      for (q = 0; q < abafs.length; q++) { var hh = abafs[q].t; if (hh <= agora) { if (hh > tpA) tpA = hh; } else if (hh < tnA) tnA = hh; }
-      var dtA = agora - tpA;
-      if (dtA < 340 || tnA - agora < M.lead) {
-        emAb = true;
-        kAb = alturaMao(abafs, agora, M);
-        if (dtA < 220) kAb = 0; else if (dtA < 340) kAb = kAb * suave((dtA - 220) / 120);
-      }
-    }
+    // batida abafada (asterisco): a direita bate com a baqueta e a esquerda larga a baqueta e fica ESPALMADA no couro, encostada (abafando)
+    var abafs = est.hitsD.filter(function (h) { return h.ab; }), emAb = false, kAb = 1;
+    abafs.forEach(function (h) {
+      var d = Math.max(0, h.t - 120 - agora, agora - (h.t + 300));   // ms fora da janela em que a mão fica apoiada
+      var k = suave(d / 260);
+      if (d < 450) { emAb = true; if (k < kAb) kAb = k; }
+    });
     baquetaE.visible = !emAb;
     if (emAb) {
-      var PE = _pCouro[1];
-      ikBraco(bracoE, PE.x, PE.y + 0.04 + 0.2 * kAb, PE.z - 0.04 * kAb);
+      var PE = _pCouro[1], nS = _nCouro;
+      var al = 0.085 + 0.22 * kAb;     // 0.085 = palma encostada no couro (a esfera da mão tem raio 0.1)
+      ikBraco(bracoE, PE.x + nS.x * al, PE.y + nS.y * al, PE.z + nS.z * al);
     } else tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
     var base = surdoCorpo.userData.base || [1, 1, 1];
     surdoCorpo.scale.set(base[0] * (1 + 0.035 * p), base[1] * (1 - 0.02 * p), base[2] * (1 + 0.035 * p));
@@ -410,7 +406,7 @@
 
   function chaveDanca(nome) {
     var n = String(nome || '').toLowerCase().replace(/\s+/g, '');
-    if (n === 'funk1' || n === 'funk2' || n === 'funk3') return n;
+    // Funk 1/2/3 usam os passos normais (pisada lateral) como as outras levadas; as danças funk1/2/3 ficam desativadas
     if (n === 'pausa') return 'parado';
     return 'padrao';
   }
@@ -558,8 +554,8 @@
       var seq = [];
       (tokens || []).forEach(function (x) {
         var n = maoDe(x[0]); if (!n) return;
-        var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco = mão ESQUERDA espalmada no couro (abafada)
-        if (ab) n = 'E';
+        var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco (abafada): a DIREITA bate com a baqueta e a ESQUERDA fica espalmada no couro
+        if (ab) n = 'D';
         var lim = String(x[0]).replace(/[*~()]/g, '');
         seq.push({ n: n, f: x[1], ab: ab, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
       });
