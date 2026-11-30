@@ -295,6 +295,12 @@
     baq.position.copy(_mao);
     baq.quaternion.setFromUnitVectors(_meno, _sn);
   }
+  var _hey = new THREE.Vector3(), _heyH = new THREE.Vector3(), _heyDir = new THREE.Vector3(), _heyQ = new THREE.Quaternion();
+  function heyK(t) {
+    if (!est.heyFim || t > est.heyFim || t < est.heyIni) return 0;
+    var b = est.heyB || 600;
+    return suave((t - est.heyIni) / (0.3 * b)) * (1 - suave((t - (est.heyFim - 0.45 * b)) / (0.45 * b)));
+  }
   var _xb = new THREE.Vector3(), _nCouro = new THREE.Vector3(0, 0.9, 0.44), _pAbafa = new THREE.Vector3();
   function aplicaInstrumento(agora) {
     var t = tipoInst(est.inst);
@@ -345,6 +351,21 @@
     } else {
       bracoE.ext += (1 - bracoE.ext) * 0.35; if (bracoE.ext < 1.002) bracoE.ext = 1;
       tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
+    }
+    // 'hey': na pausa do compasso 4 do Samba Duro 2 o robô levanta os dois braços (com as baquetas) e balança no ar
+    var hk = heyK(agora);
+    if (hk > 0.01) {
+      [[bracoD, baquetaD, -1], [bracoE, baquetaE, 1]].forEach(function (x) {
+        var b = x[0], bq = x[1], l = x[2];
+        var ph = (agora - est.heyIni) / (est.heyB * 0.5) * Math.PI * 2;
+        _hey.set(-l * 0.14 * 0 + (-l) * 0.5 + (-l) * 0.0, 1.62 + 0.05 * Math.sin(ph + (l > 0 ? 0 : Math.PI)), 0.12);
+        _hey.x = (-l) * (0.5 + 0.05 * Math.sin(ph)); _hey.x = -l * -0.0 + (l > 0 ? 0.5 : -0.5) + 0.05 * Math.sin(ph) * l;
+        _heyH.copy(bq.position).lerp(_hey, hk);
+        ikBraco(b, _heyH.x, _heyH.y, _heyH.z);
+        bq.position.copy(_heyH); bq.visible = true;
+        _heyQ.setFromUnitVectors(_meno, _heyDir.set(l * 0.35 * Math.sin(ph), 1, 0.15).normalize());
+        bq.quaternion.slerp(_heyQ, hk);
+      });
     }
     var base = surdoCorpo.userData.base || [1, 1, 1];
     surdoCorpo.scale.set(base[0] * (1 + 0.035 * p), base[1] * (1 - 0.02 * p), base[2] * (1 + 0.035 * p));
@@ -555,6 +576,7 @@
     // Chamado em cada tempo tocado. nome = levada/convenção, i = 0..3, alerta = último compasso da levada
     beat: function (nome, i, beatMs, alerta, inst, tokens) {
       est.regraFixa = !!(tokens && tokens.regraFixa);
+      if (tokens && tokens.hey && i === 0) { var a0 = performance.now(); est.heyIni = a0 + 0.22 * beatMs; est.heyFim = a0 + 1.9 * beatMs; est.heyB = beatMs; }
       est.pressE = !!(tokens && tokens.pressE);   // compasso da Cumbia só com asteriscos: esquerda parada no couro
       if (!pronto) return;
       var agora = performance.now();
@@ -623,7 +645,7 @@
     parar: function () {
       if (!pronto) return;
       est.tocando = false; est.alertaAlvo = 0; est.nome = null; est.chave = 'parado'; est.n = 0; est.t = performance.now(); est.mistura = null;
-      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null; est.pressE = false; est.regraFixa = false;
+      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null; est.pressE = false; est.regraFixa = false; est.heyFim = 0;
       var agora = performance.now();
       try { aplicar(0, agora); renderer.render(scene, camera); } catch (e) {}
     },

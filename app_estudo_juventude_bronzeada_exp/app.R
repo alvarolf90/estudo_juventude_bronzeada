@@ -515,6 +515,7 @@ ui <- function(req) {
       }
 
       function playSyntheticSoundInterno(tipo, time, pack, instrumento_str, timbre, isPrincipal) {
+        if (window.audioCtx && window.audioCtx.state !== 'running') { try { window.audioCtx.resume(); } catch(e) {} }
         let token = tipo.trim(); if (token === '--' || token === '') return;
         let cleanToken = token.replace(/[*~]/g, ''); let base = cleanToken.toLowerCase().replace(/[^a-z]/g, '');
         let isAlta = (cleanToken === cleanToken.toUpperCase() && base !== '');
@@ -794,6 +795,9 @@ ui <- function(req) {
           // compasso só com batidas abafadas (asterisco) e sem te/ta/co: a mão esquerda fica parada no couro o compasso inteiro
           let cs = String(m.strings[inst] || '').replace(/[()]/g, '');
           t.pressE = /\\*/.test(cs) && !/(^|[\\s|.])(te|ta|co)/i.test(cs);
+          // Samba Duro 2, compasso 4: depois do pe do tempo 1 vem uma pausa que dura até o tempo 2 (robô levanta os braços: 'hey')
+          let bs = cs.split('|').map(x => x.trim());
+          t.hey = (m.nome === 'Samba Duro 2') && bs.length === 4 && /^\\S+\\s+--\\s+--\\s+--$/.test(bs[0]) && /^(--\\s*)+$/.test(bs[1]) && bs[0].indexOf('--') > 0;
           t.regraFixa = /\\*/.test(cs);   // compasso com asterisco (Cumbia e Conv. Cumbia): mãos sempre pela regra fixa, sem alternar
           return t;
       }
