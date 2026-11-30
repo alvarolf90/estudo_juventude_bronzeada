@@ -1532,7 +1532,10 @@ server <- function(input, output, session) {
   ajustar_cumbia_conv <- function() {
     if (identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia") &&
         identical(estado$proximo_padrao, "Conv. Cumbia") && nzchar(estado$proximo_padrao) && estado$compassos_tocados == 0 && estado$compassos_restantes >= 1) {
-      estado$compassos_restantes <- 4 * max(1, floor(estado$compassos_restantes / 4 + 0.5))
+      n4 <- 4 * max(1, floor(estado$compassos_restantes / 4 + 0.5))
+      # Cumbia deslocada meio compasso (veio depois de uma meia convenção): o 4º compasso é 'conv. nos tempos 1 e 2 | começo da próxima';
+      # então toca 3, 7... compassos e a Conv. Cumbia entra normalmente como meia convenção. Sem deslocamento: ciclos de 4 e a convenção é absorvida.
+      estado$compassos_restantes <- if (isTRUE(estado$meio_desloc)) n4 - 1 else n4
     }
   }
   # Depois de uma Cumbia que acabou no compasso 4, a Conv. Cumbia seguinte já foi tocada dentro do compasso 4: pula a convenção
@@ -1548,7 +1551,7 @@ server <- function(input, output, session) {
   gerar_compasso_interno <- function() {
     
     if (estado$compassos_restantes <= 0) {
-      era_cumbia <- identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia")
+      era_cumbia <- identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia") && !isTRUE(estado$meio_desloc)
       avancar_fase(); preencher_proximo(); absorver_cumbia_conv(era_cumbia); ajustar_cumbia_conv()
     }
     nf <- if (estado$compassos_tocados == 0) estado$nota_forcada else ""
