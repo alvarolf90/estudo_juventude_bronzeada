@@ -602,8 +602,8 @@
       (tokens || []).forEach(function (x) {
         var n = maoDe(x[0]); if (!n) return;
         var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco (abafada): a DIREITA bate com a baqueta e a ESQUERDA fica espalmada no couro
-        var fz = ab || !!est.pressE || !!est.regraFixa;                     // compasso da Cumbia (esquerda no couro): TODAS as batidas são da direita, sem alternar
-        if (ab || est.pressE) n = 'D';
+        var fz = ab || (!!est.pressE && x[1] < 1) || !!est.regraFixa;      // esquerda no couro neste tempo: todas as batidas dele são da direita, sem alternar
+        if (ab || (est.pressE && x[1] < 1)) n = 'D';
         var lim = String(x[0]).replace(/[*~()]/g, '');
         seq.push({ n: n, f: x[1], ab: ab, fz: fz, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
       });

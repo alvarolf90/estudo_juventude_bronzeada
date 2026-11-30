@@ -283,14 +283,14 @@ ui <- function(req) {
       // 'Hey' baixinho (voz sintetizada: sopro do 'h' + vogal e->i com duas formantes), usado na pausa do Samba Duro 2
       window.playHey = function(time, vol) {
         const ctx = window.audioCtx; if (!ctx) return;
-        const t0 = Math.max(time, ctx.currentTime), dur = 0.34;
+        const t0 = Math.max(time, ctx.currentTime), dur = 0.6;
         const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t0);
-        out.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.05);
-        out.gain.setValueAtTime(Math.max(0.0002, vol), t0 + 0.16);
+        out.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.09);
+        out.gain.setValueAtTime(Math.max(0.0002, vol), t0 + 0.30);
         out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         // vogal: oscilador serra com leve queda de altura, passando por dois filtros de formante (e -> i)
         const osc = ctx.createOscillator(); osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(250, t0); osc.frequency.linearRampToValueAtTime(285, t0 + 0.12); osc.frequency.linearRampToValueAtTime(235, t0 + dur);
+        osc.frequency.setValueAtTime(240, t0); osc.frequency.linearRampToValueAtTime(275, t0 + 0.22); osc.frequency.linearRampToValueAtTime(225, t0 + dur);
         const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 6;
         f1.frequency.setValueAtTime(520, t0); f1.frequency.linearRampToValueAtTime(330, t0 + dur);
         const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 9;
@@ -821,7 +821,10 @@ ui <- function(req) {
           else if (m_next && m_next.strings) t = t.concat(tokensDoBeat(m_next.strings[inst], 0, 1));
           // compasso só com batidas abafadas (asterisco) e sem te/ta/co: a mão esquerda fica parada no couro o compasso inteiro
           let cs = String(m.strings[inst] || '').replace(/[()]/g, '');
-          t.pressE = /\\*/.test(cs) && !/(^|[\\s|.])(te|ta|co)/i.test(cs);
+          // por tempo: a esquerda fica no couro enquanto o compasso tem asterisco, até o primeiro tempo que tem te/ta/co (aí pega a baqueta)
+          let bsE = cs.split('|').map(x => x.trim());
+          let primE = bsE.findIndex(x => /(^|[\\s.])(te|ta|co)/i.test(x));
+          t.pressE = /\\*/.test(cs) && (primE < 0 || i < primE);
           // Samba Duro 2, compasso 4: depois do pe do tempo 1 vem uma pausa que dura até o tempo 2 (robô levanta os braços: 'hey')
           let bs = cs.split('|').map(x => x.trim());
           t.hey = (m.nome === 'Samba Duro 2') && bs.length === 4 && /^\\S+\\s+--\\s+--\\s+--$/.test(bs[0]) && /^(--\\s*)+$/.test(bs[1]) && bs[0].indexOf('--') > 0;
@@ -886,7 +889,7 @@ ui <- function(req) {
                   $('#span-tempo-' + cId).css({'color': '#D25577', 'text-shadow': '0px 0px 4px rgba(210,85,119,0.3)'});
                   
                   // ====== ANIMAÇÃO DO ROBÔ ====== //
-                  if (window.Robo3D) { try { var tkRobo = batidasRobo(m, m_next, i); Robo3D.beat(m.nome, i, beatDur * 1000, (!window.isLoop && m.restantes === 1), window.instPrincipal || null, tkRobo); if (tkRobo.hey && i === 0) window.playHey(window.audioCtx.currentTime + beatDur * 0.25, 0.12); } catch(e) {} }
+                  if (window.Robo3D) { try { var tkRobo = batidasRobo(m, m_next, i); Robo3D.beat(m.nome, i, beatDur * 1000, (!window.isLoop && m.restantes === 1), window.instPrincipal || null, tkRobo); if (tkRobo.hey && i === 0) window.playHey(window.audioCtx.currentTime + beatDur * 1.0, 0.12); } catch(e) {} }
                   
                   // 1. A Pisada Lateral (Abre, junta direita, abre, junta esquerda)
                   if (i === 0) { 
@@ -1524,17 +1527,30 @@ server <- function(input, output, session) {
     }
   }
   
-  # Conv. Cumbia depois da Cumbia sempre cai no 4º compasso do ciclo: a Cumbia toca 3, 7, 11... compassos e a convenção ocupa o 4º
+  # Conv. Cumbia durante a Cumbia: ela entra nos tempos 3 e 4 do compasso 4 da levada, que já SÃO a convenção (para a Dobra).
+  # Então a Cumbia toca ciclos completos de 4 compassos (4, 8...) e a convenção é absorvida (não toca de novo depois).
   ajustar_cumbia_conv <- function() {
     if (identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia") &&
-        identical(estado$proximo_padrao, "Conv. Cumbia") && estado$compassos_tocados == 0 && estado$compassos_restantes >= 1) {
-      estado$compassos_restantes <- 4 * max(1, floor(estado$compassos_restantes / 4)) - 1
+        identical(estado$proximo_padrao, "Conv. Cumbia") && nzchar(estado$proximo_padrao) && estado$compassos_tocados == 0 && estado$compassos_restantes >= 1) {
+      estado$compassos_restantes <- 4 * max(1, floor(estado$compassos_restantes / 4 + 0.5))
+    }
+  }
+  # Depois de uma Cumbia que acabou no compasso 4, a Conv. Cumbia seguinte já foi tocada dentro do compasso 4: pula a convenção
+  absorver_cumbia_conv <- function(era_cumbia) {
+    if (isTRUE(era_cumbia) && identical(estado$fase_atual, "Convenção") && identical(estado$padrao_atual, "Conv. Cumbia") &&
+        nzchar(estado$proximo_padrao) && !isTRUE(estado$sequencia_fim)) {
+      estado$compassos_restantes <- 0
+      avancar_fase(); preencher_proximo()
+      estado$meio_desloc <- FALSE
     }
   }
 
   gerar_compasso_interno <- function() {
     
-    if (estado$compassos_restantes <= 0) { avancar_fase(); preencher_proximo(); ajustar_cumbia_conv() }
+    if (estado$compassos_restantes <= 0) {
+      era_cumbia <- identical(estado$fase_atual, "Levada") && identical(estado$padrao_atual, "Cumbia")
+      avancar_fase(); preencher_proximo(); absorver_cumbia_conv(era_cumbia); ajustar_cumbia_conv()
+    }
     nf <- if (estado$compassos_tocados == 0) estado$nota_forcada else ""
     insts_tocar <- if (isTRUE(estado$modo_sequencia)) unique(c(instrumento_ativo(), input$seq_acompanhamento_ativo)) else unique(c(input$instrumento, input$acompanhamento_ativo))
     strings_comp <- list(); str_variada <- "-- -- -- -- | -- -- -- -- | -- -- -- -- | -- -- -- --"
