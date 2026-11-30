@@ -332,7 +332,10 @@
     if (emAb !== bracoE.prevAb) { bracoE.prevAb = emAb; bracoE.rate = 0.12; }
     baquetaE.visible = !emAb;
     if (emAb) {
-      var PE = _pAbafa, nS = _nCouro, al = 0.075;   // 0.075 = palma encostada no couro (a esfera da mão tem raio 0.1)
+      // a mão fica no couro; só levanta um instante nas batidas SEM asterisco (o couro precisa soar aberto: ex. o 'le' do tempo 4)
+      var lev = 0;
+      est.hitsD.forEach(function (h) { if (!h.ab) { var dd = Math.abs(h.t - agora - 50); lev = Math.max(lev, 1 - suave((dd - 100) / 200)); } });
+      var PE = _pAbafa, nS = _nCouro, al = 0.075 + 0.25 * lev;   // 0.075 = palma encostada no couro (a esfera da mão tem raio 0.1)
       _mao.set(PE.x + nS.x * al, PE.y + nS.y * al, PE.z + nS.z * al);
       suaviza(bracoE, _mao);
       var dist = Math.sqrt(Math.pow(_mao.x - bracoE.g.position.x, 2) + Math.pow(_mao.y - bracoE.g.position.y, 2) + Math.pow(_mao.z - bracoE.g.position.z, 2));
@@ -576,9 +579,10 @@
       (tokens || []).forEach(function (x) {
         var n = maoDe(x[0]); if (!n) return;
         var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco (abafada): a DIREITA bate com a baqueta e a ESQUERDA fica espalmada no couro
-        if (ab) n = 'D';
+        var fz = ab || !!est.pressE;                     // compasso da Cumbia (esquerda no couro): TODAS as batidas são da direita, sem alternar
+        if (fz) n = 'D';
         var lim = String(x[0]).replace(/[*~()]/g, '');
-        seq.push({ n: n, f: x[1], ab: ab, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
+        seq.push({ n: n, f: x[1], ab: ab, fz: fz, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
       });
       seq.sort(function (p, q) { return p.f - q.f; });
       if (seq.length) {
@@ -587,7 +591,7 @@
         for (i2 = 0; i2 < N; i2++) {
           var cur = { D: 1e9, E: 1e9 }, de = {};
           ['D', 'E'].forEach(function (h) {
-            var dev = (h === seq[i2].n ? 0 : (seq[i2].ab ? 50 : 1 + 0.01 * (N - i2))), best = 1e9, bp = null;
+            var dev = (h === seq[i2].n ? 0 : (seq[i2].fz ? 50 : 1 + 0.01 * (N - i2))), best = 1e9, bp = null;
             (i2 === 0 ? [ult ? ult.m : null] : ['D', 'E']).forEach(function (hp) {
               var gap = i2 === 0 ? (ult ? (agora + seq[0].f * est.beatMs - ult.t) / est.beatMs : 9) : seq[i2].f - seq[i2 - 1].f;
               var conf = (hp && hp === h && gap <= PERTO) ? 10 : 0;
