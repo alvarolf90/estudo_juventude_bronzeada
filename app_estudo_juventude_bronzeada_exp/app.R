@@ -312,13 +312,14 @@ ui <- function(req) {
           filtro.type = 'lowpass';
           filtro.Q.value = 0.7;
           let freqAberta = 10000;
-          let freqFechada = isGrave ? 300 : 900;
-          let tempoFiltro = isGrave ? 0.05 : 0.025;
+          let freqFechada = isGrave ? 180 : 380;
+          let tempoFiltro = isGrave ? 0.03 : 0.012;
           filtro.frequency.setValueAtTime(freqAberta, time);
           filtro.frequency.exponentialRampToValueAtTime(freqFechada, time + tempoFiltro);
 
-          let rampAte = isGrave ? 0.16 : 0.08;
-          let paraEm = isGrave ? 0.2 : 0.1;
+          let rampAte = isGrave ? 0.11 : 0.06;
+          let paraEm = isGrave ? 0.14 : 0.08;
+          vol = vol * 0.8;
           gainNode.gain.setValueAtTime(vol, time);
           gainNode.gain.exponentialRampToValueAtTime(0.001, time + rampAte);
 

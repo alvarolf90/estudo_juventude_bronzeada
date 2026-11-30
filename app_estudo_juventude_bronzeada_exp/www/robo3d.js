@@ -310,7 +310,23 @@
     }
     var M = MOV[t.mov] || MOV.surdo;
     tocarMao(bracoD, baquetaD, -1, est.hitsD, agora, M);
-    tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
+    // batida abafada (asterisco): a esquerda larga a baqueta, bate com a mão espalmada e FICA apoiada no couro
+    var abafs = est.hitsE.filter(function (h) { return h.ab; }), emAb = false, kAb = 0;
+    if (abafs.length) {
+      var tpA = -1e9, tnA = 1e9, q;
+      for (q = 0; q < abafs.length; q++) { var hh = abafs[q].t; if (hh <= agora) { if (hh > tpA) tpA = hh; } else if (hh < tnA) tnA = hh; }
+      var dtA = agora - tpA;
+      if (dtA < 340 || tnA - agora < M.lead) {
+        emAb = true;
+        kAb = alturaMao(abafs, agora, M);
+        if (dtA < 220) kAb = 0; else if (dtA < 340) kAb = kAb * suave((dtA - 220) / 120);
+      }
+    }
+    baquetaE.visible = !emAb;
+    if (emAb) {
+      var PE = _pCouro[1];
+      ikBraco(bracoE, PE.x, PE.y + 0.04 + 0.2 * kAb, PE.z - 0.04 * kAb);
+    } else tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
     var base = surdoCorpo.userData.base || [1, 1, 1];
     surdoCorpo.scale.set(base[0] * (1 + 0.035 * p), base[1] * (1 - 0.02 * p), base[2] * (1 + 0.035 * p));
   }
@@ -542,8 +558,10 @@
       var seq = [];
       (tokens || []).forEach(function (x) {
         var n = maoDe(x[0]); if (!n) return;
+        var ab = String(x[0]).indexOf('*') >= 0;      // batida com asterisco = mão ESQUERDA espalmada no couro (abafada)
+        if (ab) n = 'E';
         var lim = String(x[0]).replace(/[*~()]/g, '');
-        seq.push({ n: n, f: x[1], a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
+        seq.push({ n: n, f: x[1], ab: ab, a: lim === lim.toUpperCase() && /[A-Z]/.test(lim) });
       });
       seq.sort(function (p, q) { return p.f - q.f; });
       if (seq.length) {
@@ -552,7 +570,7 @@
         for (i2 = 0; i2 < N; i2++) {
           var cur = { D: 1e9, E: 1e9 }, de = {};
           ['D', 'E'].forEach(function (h) {
-            var dev = (h === seq[i2].n ? 0 : 1 + 0.01 * (N - i2)), best = 1e9, bp = null;
+            var dev = (h === seq[i2].n ? 0 : (seq[i2].ab ? 50 : 1 + 0.01 * (N - i2))), best = 1e9, bp = null;
             (i2 === 0 ? [ult ? ult.m : null] : ['D', 'E']).forEach(function (hp) {
               var gap = i2 === 0 ? (ult ? (agora + seq[0].f * est.beatMs - ult.t) / est.beatMs : 9) : seq[i2].f - seq[i2 - 1].f;
               var conf = (hp && hp === h && gap <= PERTO) ? 10 : 0;
@@ -567,7 +585,7 @@
         for (i2 = N - 1; i2 >= 0; i2--) { esc[i2] = hf; hf = vem[i2][hf]; }
         var passada = null;
         seq.forEach(function (q, k2) {
-          (esc[k2] === 'D' ? est.hitsD : est.hitsE).push({ t: agora + q.f * est.beatMs, a: q.a });
+          (esc[k2] === 'D' ? est.hitsD : est.hitsE).push({ t: agora + q.f * est.beatMs, a: q.a, ab: q.ab });
           if (q.f < 1) passada = { m: esc[k2], t: agora + q.f * est.beatMs };   // última batida deste tempo = contexto do próximo
         });
         if (passada) est.ultMao = passada;
