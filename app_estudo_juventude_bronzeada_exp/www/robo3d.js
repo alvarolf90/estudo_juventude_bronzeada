@@ -66,7 +66,7 @@
       cot.add(esf(0.09, AMARELO));
       var ant = cil(0.07, 0.32, METAL); ant.position.y = -0.2; cot.add(ant);
       var mao = esf(0.1, BRONZE_CLARO); mao.position.y = -0.4; cot.add(mao);
-      return { g: g, cot: cot, lado: lado };
+      return { g: g, cot: cot, lado: lado, sup: sup, ant: ant, mao: mao, ext: 1 };
     }
     bracoD = braco(-1); bracoE = braco(1);
 
@@ -162,6 +162,7 @@
     [0.2, -0.2].forEach(function (y) { var aro = cil24(0.316, 0.036, METAL); aro.position.y = y; surdoCorpo.add(aro); });
     surdo.updateMatrix();
     [-1, 1].forEach(function (l) { _pCouro[l] = new THREE.Vector3(0.14 * l, 0.2135, 0.06).applyMatrix4(surdo.matrix); });
+    _pAbafa.set(0.1, 0.2135, -0.24).applyMatrix4(surdo.matrix);
     baquetaD = criarBaqueta(); baquetaE = criarBaqueta();
     // xequerê: cabaça laranja com a rede de contas amarelas e um cabo
     xeq = new THREE.Group(); xeq.visible = false; tronco.add(xeq);
@@ -206,6 +207,7 @@
     surdo.position.set(0, -0.24 + d * c, 0.66 + d * sn);
     surdo.updateMatrix();
     [-1, 1].forEach(function (l) { _pCouro[l] = new THREE.Vector3(0.14 * l * t.rx, 0.2135 * t.ry, 0.06).applyMatrix4(surdo.matrix); });
+    _pAbafa.set(0.1 * t.rx, 0.2135 * t.ry, -0.24 * t.rx).applyMatrix4(surdo.matrix);
   }
   function aplicaVisibilidade() {
     var t = tipoInst(est.inst);
@@ -246,10 +248,16 @@
   function ikBraco(b, tx, ty, tz) {
     _d.set(tx - b.g.position.x, ty - b.g.position.y, tz - b.g.position.z);
     var len = _d.length();
-    len = Math.min(L1 + L2 - 0.002, Math.max(Math.abs(L1 - L2) + 0.03, len));
+    var e = b.ext || 1, l1 = L1 * e, l2 = L2 * e;    // e > 1: braço esticado (só para a mão alcançar o couro)
+    if (b._extVis !== e) {
+      b._extVis = e;
+      b.sup.scale.y = e; b.sup.position.y = -0.24 * e; b.cot.position.y = -0.44 * e;
+      b.ant.scale.y = e; b.ant.position.y = -0.2 * e; b.mao.position.y = -0.4 * e;
+    }
+    len = Math.min(l1 + l2 - 0.002, Math.max(Math.abs(l1 - l2) + 0.03, len));
     _d.normalize();
-    var dobra = Math.PI - Math.acos(limita((L1 * L1 + L2 * L2 - len * len) / (2 * L1 * L2)));
-    var alfa = Math.acos(limita((L1 * L1 + len * len - L2 * L2) / (2 * L1 * len)));
+    var dobra = Math.PI - Math.acos(limita((l1 * l1 + l2 * l2 - len * len) / (2 * l1 * l2)));
+    var alfa = Math.acos(limita((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len)));
     _q1.setFromUnitVectors(_down, _d);
     _q2.setFromAxisAngle(_ex, alfa);
     b.g.quaternion.copy(_q1).multiply(_q2);
@@ -280,10 +288,11 @@
     baq.position.copy(_mao);
     baq.quaternion.setFromUnitVectors(_meno, _sn);
   }
-  var _xb = new THREE.Vector3(), _nCouro = new THREE.Vector3(0, 0.9, 0.44);
+  var _xb = new THREE.Vector3(), _nCouro = new THREE.Vector3(0, 0.9, 0.44), _pAbafa = new THREE.Vector3();
   function aplicaInstrumento(agora) {
     var t = tipoInst(est.inst);
     if (!t) return;
+    if (t.k !== 'tambor') bracoE.ext = 1;
     var p = Math.max(pulso(est.hitsD, agora), pulso(est.hitsE, agora));
     if (t.k === 'xeq') {
       // chocalho: a cada batida os dois punhos dão um tranco curto para cima e para a frente
@@ -319,10 +328,18 @@
     });
     baquetaE.visible = !emAb;
     if (emAb) {
-      var PE = _pCouro[1], nS = _nCouro;
-      var al = 0.085 + 0.22 * kAb;     // 0.085 = palma encostada no couro (a esfera da mão tem raio 0.1)
-      ikBraco(bracoE, PE.x + nS.x * al, PE.y + nS.y * al, PE.z + nS.z * al);
-    } else tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
+      // a mão vai para a borda do couro mais perto do corpo (o braço não chega no meio do couro); o braço estica o necessário
+      var PE = _pAbafa, nS = _nCouro;
+      var al = 0.075 + 0.22 * kAb;     // 0.075 = palma encostada no couro (a esfera da mão tem raio 0.1)
+      var tx = PE.x + nS.x * al, ty = PE.y + nS.y * al, tz = PE.z + nS.z * al;
+      var dist = Math.sqrt(Math.pow(tx - bracoE.g.position.x, 2) + Math.pow(ty - bracoE.g.position.y, 2) + Math.pow(tz - bracoE.g.position.z, 2));
+      var extAlvo = Math.max(1, dist / (L1 + L2) * 1.01);
+      bracoE.ext += (extAlvo - bracoE.ext) * 0.35;
+      ikBraco(bracoE, tx, ty, tz);
+    } else {
+      bracoE.ext += (1 - bracoE.ext) * 0.35; if (bracoE.ext < 1.002) bracoE.ext = 1;
+      tocarMao(bracoE, baquetaE, 1, est.hitsE, agora, M);
+    }
     var base = surdoCorpo.userData.base || [1, 1, 1];
     surdoCorpo.scale.set(base[0] * (1 + 0.035 * p), base[1] * (1 - 0.02 * p), base[2] * (1 + 0.035 * p));
   }
