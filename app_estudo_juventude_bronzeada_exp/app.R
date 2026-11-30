@@ -793,7 +793,7 @@ ui <- function(req) {
           else if (m_next && m_next.strings) t = t.concat(tokensDoBeat(m_next.strings[inst], 0, 1));
           // compasso só com batidas abafadas (asterisco) e sem te/ta/co: a mão esquerda fica parada no couro o compasso inteiro
           let cs = String(m.strings[inst] || '').replace(/[()]/g, '');
-          t.pressE = /\*/.test(cs) && !/(^|[\s|.])(te|ta|co)/i.test(cs);
+          t.pressE = /\\*/.test(cs) && !/(^|[\\s|.])(te|ta|co)/i.test(cs);
           return t;
       }
       $(document).on('shiny:inputchanged', function(e) {
