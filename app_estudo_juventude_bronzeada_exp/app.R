@@ -791,6 +791,9 @@ ui <- function(req) {
           let t = tokensDoBeat(m.strings[inst], i, 0);
           if (i < 3) t = t.concat(tokensDoBeat(m.strings[inst], i + 1, 1));
           else if (m_next && m_next.strings) t = t.concat(tokensDoBeat(m_next.strings[inst], 0, 1));
+          // compasso só com batidas abafadas (asterisco) e sem te/ta/co: a mão esquerda fica parada no couro o compasso inteiro
+          let cs = String(m.strings[inst] || '').replace(/[()]/g, '');
+          t.pressE = /\*/.test(cs) && !/(^|[\s|.])(te|ta|co)/i.test(cs);
           return t;
       }
       $(document).on('shiny:inputchanged', function(e) {

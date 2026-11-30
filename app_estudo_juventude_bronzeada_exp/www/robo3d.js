@@ -328,11 +328,7 @@
     tocarMao(bracoD, baquetaD, -1, est.hitsD, agora, M);
     // batida abafada (asterisco): a direita bate com a baqueta e a esquerda larga a baqueta e fica PARADA, espalmada no couro,
     // durante todas as batidas com asterisco; só levanta (e pega a baqueta de volta) quando chega uma batida da esquerda sem asterisco
-    var temAb = est.hitsD.some(function (h) { return h.ab; }), emAb = false;
-    if (temAb) {
-      emAb = true;
-      est.hitsE.forEach(function (h) { var dt = h.t - agora; if (dt < M.lead + 40 && dt > -160) emAb = false; });
-    }
+    var emAb = !!est.pressE;
     if (emAb !== bracoE.prevAb) { bracoE.prevAb = emAb; bracoE.rate = 0.12; }
     baquetaE.visible = !emAb;
     if (emAb) {
@@ -555,6 +551,7 @@
     },
     // Chamado em cada tempo tocado. nome = levada/convenção, i = 0..3, alerta = último compasso da levada
     beat: function (nome, i, beatMs, alerta, inst, tokens) {
+      est.pressE = !!(tokens && tokens.pressE);   // compasso da Cumbia só com asteriscos: esquerda parada no couro
       if (!pronto) return;
       var agora = performance.now();
       if (inst !== undefined && inst !== null && inst !== est.inst) { est.inst = inst; aplicaVisibilidade(); }
@@ -621,7 +618,7 @@
     parar: function () {
       if (!pronto) return;
       est.tocando = false; est.alertaAlvo = 0; est.nome = null; est.chave = 'parado'; est.n = 0; est.t = performance.now(); est.mistura = null;
-      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null;
+      est.alerta = 0; est.hitsD = []; est.hitsE = []; est.ultMao = null; est.pressE = false;
       var agora = performance.now();
       try { aplicar(0, agora); renderer.render(scene, camera); } catch (e) {}
     },
